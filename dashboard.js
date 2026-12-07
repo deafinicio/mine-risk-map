@@ -46,7 +46,7 @@ const viewDescriptions = {
   team: 'Інформування працівників і волонтерів та облік роботи.',
   materials: 'Розповсюдження матеріалів за даними звітності.'
 };
-const shortMonths = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов'];
+const shortMonths = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
 const metricLabels = { beneficiaries: 'Унікальні бенефіціари', sessions: 'Проведені сесії', children: 'Діти та підлітки', adults: 'Дорослі' };
 const animationFrames = new Map();
 const isAnimated = () => !reducedMotion.matches && !document.body.classList.contains('motion-off');
@@ -108,11 +108,11 @@ function timeline() {
   const rawMax = Math.max(...values, 1);
   const step = rawMax <= 60 ? 10 : rawMax <= 300 ? 50 : rawMax <= 600 ? 100 : 200;
   const ceiling = Math.ceil(rawMax / step) * step;
-  const x = i => 42 + i * 80;
+  const x = i => 42 + i * 720 / Math.max(rows.length - 1, 1);
   const y = value => 208 - value / ceiling * 173;
   const points = values.map((v, i) => [x(i), y(v)]);
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1].toFixed(2)}`).join(' ');
-  const area = `${path} L${x(9)},218 L42,218 Z`;
+  const area = `${path} L${x(rows.length - 1)},218 L42,218 Z`;
   let markup = '<defs><linearGradient id="area-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#46e3ff" stop-opacity=".23"/><stop offset="1" stop-color="#46e3ff" stop-opacity="0"/></linearGradient></defs>';
   for (let i = 0; i <= 4; i++) { const value = ceiling * i / 4; const py = y(value); markup += `<line class="gridline" x1="42" x2="770" y1="${py}" y2="${py}"/><text class="axis-label" x="30" y="${py + 3}" text-anchor="end">${decimal.format(value)}</text>`; }
   markup += `<path d="${area}" fill="url(#area-gradient)"/><path d="${path}" class="chart-line"/>`;
@@ -122,7 +122,8 @@ function timeline() {
   });
   $('#timeline').innerHTML = markup;
   $('#timeline').setAttribute('aria-label', state.chart === 'sessions' ? 'Кількість сесій за місяцями' : 'Охоплення бенефіціарів за місяцями');
-  $('#month-buttons').innerHTML = shortMonths.map((name, i) => `<button data-month="${i + 1}" class="${selected.includes(i + 1) ? 'active' : ''} ${state.period === `m${i + 1}` ? 'single' : ''}" aria-pressed="${state.period === `m${i + 1}`}" aria-label="${state.data.months[i].month}">${name}</button>`).join('');
+  $('#month-buttons').style.setProperty('--month-count', rows.length);
+  $('#month-buttons').innerHTML = shortMonths.slice(0, rows.length).map((name, i) => `<button data-month="${i + 1}" class="${selected.includes(i + 1) ? 'active' : ''} ${state.period === `m${i + 1}` ? 'single' : ''}" aria-pressed="${state.period === `m${i + 1}`}" aria-label="${state.data.months[i].month}">${name}</button>`).join('');
   $$('#timeline [data-month]').forEach(node => {
     const i = Number(node.dataset.month) - 1;
     node.addEventListener('pointerenter', () => showChartTooltip(i, points[i], values[i]));
@@ -204,7 +205,7 @@ function setView(view) {
 const info = {
   beneficiaries: ['Унікальні бенефіціари', 'У картці наведено показник охоплення зі звітної таблиці RASB.\n\nВін є сумою місячних записів. Джерело не містить ідентифікаторів людей, тому повторну участь однієї людини в різних сесіях не перевірено.'],
   sessions: ['Проведені сесії', 'Сума офлайн- та онлайн-сесій за вибраний період. Спільна робота двох інструкторів не подвоює кількість сесій.\n\nДжерело: місячні показники вкладок локацій та локального зведення.'],
-  source: ['Про ці дані', 'Джерело: загальна статистика RASB Харківської області за 2026 рік. Внесені дані за січень–жовтень.\n\nОгляд використовує витягнуті числові показники. Оригінали DOCX і XLSX у репозиторії не зберігаються.\n\nКоманда означає звітуючу локацію, а не обов’язково місце проведення сесії. Кількість брифінгів за червень у зведенні внесена вручну й потребує звіряння з первинною вкладкою.']
+  source: ['Про ці дані', 'Джерело: загальна статистика RASB Харківської області за 2026 рік. Період охоплення вказано у фільтрі звітного періоду.\n\nОгляд використовує витягнуті числові показники. Оригінали DOCX і XLSX у репозиторії не зберігаються.\n\nКоманда означає звітуючу локацію, а не обов’язково місце проведення сесії. Кількість брифінгів за червень у зведенні внесена вручну й потребує звіряння з первинною вкладкою.']
 };
 function showInfo(key) {
   const entry = info[key]; if (!entry) return;
@@ -248,16 +249,30 @@ document.addEventListener('pointermove', event => { if (event.pointerType === 't
 async function loadData() {
   $('#loading').hidden = false; $('#error').hidden = true;
   try {
-    const response = await fetch('data/dashboard-2026.json');
+    const response = await fetch('data/dashboard-2026.json', { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    if (data.schemaVersion !== 1 || data.months.length !== 10) throw new Error('Unsupported dashboard data');
+    if (data.schemaVersion !== 1 || !Array.isArray(data.months) ||
+        data.months.length < 1 || data.months.length > 12 ||
+        !data.months.every((month, i) => month.index === i + 1)) {
+      throw new Error('Unsupported dashboard data');
+    }
     state.data = data;
+    const firstMonth = data.months[0].month;
+    const lastMonth = data.months.at(-1).month;
+    const period = firstMonth === lastMonth ? firstMonth : `${firstMonth} — ${lastMonth.toLowerCase()}`;
+    $('#all-period').textContent = `${period} ${data.year}`;
+    $('#dashboard-coverage').textContent = `Дані · ${period.toLowerCase()} ${data.year}`;
+    $('#dashboard-updated').textContent = /^d{4}-d{2}-d{2}$/.test(data.updatedAt)
+      ? `Оновлено ${data.updatedAt.split('-').reverse().join('.')}`
+      : 'Звітні дані';
+    const quarters = ['I', 'II', 'III', 'IV'].slice(0, Math.ceil(data.months.length / 3));
+    $('#quarter-options').replaceChildren(...quarters.map((label, i) => new Option(`${label} квартал`, `q${i+1}`)));
     $('#month-options').innerHTML = data.months.map(month => `<option value="m${month.index}">${month.month} 2026</option>`).join('');
     const url = new URL(location.href);
     const requestedPeriod = url.searchParams.get('period') || 'all';
     const requestedLocation = url.searchParams.get('team') || 'all';
-    state.period = ['all', 'q1', 'q2', 'q3', ...data.months.map(month => `m${month.index}`)].includes(requestedPeriod) ? requestedPeriod : 'all';
+    state.period = ['all', ...quarters.map((_, i) => `q${i+1}`), ...data.months.map(month => `m${month.index}`)].includes(requestedPeriod) ? requestedPeriod : 'all';
     state.location = ['all', ...data.locations].includes(requestedLocation) ? requestedLocation : 'all';
     $('#period').value = state.period; $('#location').value = state.location;
     $('#loading').hidden = true; $('#dashboard-content').hidden = false;

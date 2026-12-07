@@ -7,7 +7,7 @@ const VisualCharts = (() => {
   const pf = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 });
   const n = value => nf.format(value);
   const colors = { cyan: '#65dff5', violet: '#a38bff', mint: '#63ebbd', blue: '#6cafff', amber: '#f0c674' };
-  const labels = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов'];
+  const labels = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
   const set = (id, html) => { document.getElementById(id).innerHTML = html; };
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const legend = series => `<div class="visual-legend">${series.map(s => `<span><i style="--series:${s.color}"></i>${escape(s.label)}</span>`).join('')}</div>`;
@@ -87,7 +87,7 @@ const VisualCharts = (() => {
   function heatmap(rows, selected) {
     const series = [{ key: 'leaflets', label: 'Листівки', color: colors.cyan }, { key: 'posters', label: 'Плакати', color: colors.violet }, { key: 'shelling', label: '«Обстріли»', color: colors.mint }];
     const max = Math.max(...rows.flatMap(r => series.map(s => r[s.key])), 1);
-    return `<div class="heatmap-scroll"><div class="material-heatmap"><div></div>${labels.map(m => `<span class="heat-month">${m}</span>`).join('')}${series.map(s => `<span class="heat-row-label">${s.label}</span>${rows.map(r => `<button class="heat-cell ${selected.includes(r.index) ? '' : 'outside-period'}" style="--series:${s.color};--intensity:${r[s.key] / max}" data-month="${r.index}" aria-label="${r.month}, ${s.label}: ${n(r[s.key])}. Вибрати місяць" title="${r.month} · ${s.label}: ${n(r[s.key])}">${r[s.key] ? n(r[s.key]) : '·'}</button>`).join('')}`).join('')}</div></div><div class="visual-caption">Кожна клітинка — один вид матеріалів за місяць. Натисни, щоб вибрати місяць.</div>`;
+    return `<div class="heatmap-scroll"><div class="material-heatmap" style="--month-count:${rows.length}"><div></div>${rows.map(row => labels[row.index - 1]).map(m => `<span class="heat-month">${m}</span>`).join('')}${series.map(s => `<span class="heat-row-label">${s.label}</span>${rows.map(r => `<button class="heat-cell ${selected.includes(r.index) ? '' : 'outside-period'}" style="--series:${s.color};--intensity:${r[s.key] / max}" data-month="${r.index}" aria-label="${r.month}, ${s.label}: ${n(r[s.key])}. Вибрати місяць" title="${r.month} · ${s.label}: ${n(r[s.key])}">${r[s.key] ? n(r[s.key]) : '·'}</button>`).join('')}`).join('')}</div></div><div class="visual-caption">Кожна клітинка — один вид матеріалів за місяць. Натисни, щоб вибрати місяць.</div>`;
   }
 
   function render({ total, allRows, selectedMonths, location, ageLabels }) {
